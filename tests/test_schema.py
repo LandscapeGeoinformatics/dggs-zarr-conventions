@@ -275,3 +275,91 @@ class TestEllipsoid:
 
         with pytest.raises(ValidationError):
             jsonschema.validate(data, schema)
+
+
+class TestIGEO7:
+    dggs: ClassVar[JSON] = {
+        "name": "igeo7",
+        "refinement_level": 10,
+        "spatial_dimension": "cell_ids",
+    }
+    ranges: ClassVar[JSON] = {
+        "coordinate": "cell_id_ranges",
+        "compression": "ranges",
+    }
+
+    def test_minimal(self, schema):
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata], dggs=self.dggs
+        )
+
+        jsonschema.validate(data, schema)
+
+    def test_full(self, schema):
+        dggs: JSON = self.dggs | {
+            "indexing_scheme": "z7",
+            "dggs_vert0_lon": 11.2,
+            "dggs_vert0_lat": 58.28252559,
+            "dggs_vert0_azimuth": 0.0,
+            "rotation_pattern": "alternating_cw_odd_ccw_even",
+            "ellipsoid": {
+                "name": "wgs84",
+                "semi_major_axis": 6378137.0,
+                "inverse_flattening": 298.257223563,
+            },
+            "ranges_count": "structural",
+        }
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata], dggs=dggs | self.ranges
+        )
+
+        jsonschema.validate(data, schema)
+
+    @pytest.mark.parametrize("level", [0, 20, None])
+    def test_refinement_level_valid(self, schema, level):
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata],
+            dggs=self.dggs | {"refinement_level": level},
+        )
+
+        jsonschema.validate(data, schema)
+
+    def test_refinement_level_invalid(self, schema):
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata],
+            dggs=self.dggs | {"refinement_level": 21},
+        )
+
+        with pytest.raises(ValidationError):
+            jsonschema.validate(data, schema)
+
+    @pytest.mark.parametrize("count", ["structural", "existence"])
+    def test_ranges_count_valid(self, schema, count):
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata],
+            dggs=self.dggs | self.ranges | {"ranges_count": count},
+        )
+
+        jsonschema.validate(data, schema)
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"ranges_count": "cells"} | ranges,
+            {
+                "ranges_count": "structural",
+                "coordinate": "cell_ids",
+                "compression": "none",
+            },
+            {"ranges_count": "structural"},
+            {"rotation_pattern": "clockwise"},
+            {"dggs_vert0_lat": 95.0},
+        ],
+    )
+    def test_invalid_parameters(self, schema, extra):
+        data: JSON = embed_attributes(
+            zarr_conventions=[convention_metadata], dggs=self.dggs | extra
+        )
+
+        with pytest.raises(ValidationError):
+            jsonschema.validate(data, schema)

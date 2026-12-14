@@ -163,6 +163,51 @@
             ],
             "required": ["indexing_scheme"]
           }
+        },
+        {
+          "description": "special cases for the IGEO7 DGGS",
+          "if": {
+            "properties": {
+              "name": { "const": "igeo7" }
+            }
+          },
+          "then": {
+            "properties": {
+              "indexing_scheme": { "type": "string" },
+              "refinement_level": {
+                "anyOf": [
+                  { "const": null },
+                  { "type": "integer", "minimum": 0, "maximum": 20 }
+                ]
+              },
+              "dggs_vert0_lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 360
+              },
+              "dggs_vert0_lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "dggs_vert0_azimuth": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              },
+              "rotation_pattern": {
+                "enum": ["alternating_cw_odd_ccw_even"]
+              },
+              "ranges_count": {
+                "enum": ["structural", "existence"]
+              }
+            },
+            "if": { "required": ["ranges_count"] },
+            "then": {
+              "properties": { "compression": { "const": "ranges" } },
+              "required": ["compression"]
+            }
+          }
         }
       ]
     },

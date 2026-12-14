@@ -173,6 +173,34 @@ Until specifying non-default schemes is possible, compressed coordinates must us
 | **compacted** | `zuniq`  | null  |
 | **ranges**    | `nested` | 29    |
 
+#### IGEO7
+
+IGEO7 (`"name": "igeo7"`) is an aperture 7 hexagonal equal-area DGGS on the ISEA projection (twelve pentagons) with hierarchical Z7 cell ids, as implemented in DGGRID version 8 (hierarchical index system `Z7`, integer form). It has these additional parameters:
+
+|                        | Type     | Description                                      | Required    | Default                         |
+| ---------------------- | -------- | ------------------------------------------------ | ----------- | ------------------------------- |
+| **indexing_scheme**    | `string` | Cell id scheme                                   | &#10005; No | `"z7"`                          |
+| **dggs_vert0_lon**     | `number` | Longitude of icosahedron vertex 0 in degrees     | &#10005; No | `11.2`                          |
+| **dggs_vert0_lat**     | `number` | Latitude of icosahedron vertex 0 in degrees      | &#10005; No | `58.28252559`                   |
+| **dggs_vert0_azimuth** | `number` | Azimuth from vertex 0 to the adjacent vertex     | &#10005; No | `0.0`                           |
+| **rotation_pattern**   | `string` | Orientation of the aperture 7 sub-grids by level | &#10005; No | `"alternating_cw_odd_ccw_even"` |
+| **ranges_count**       | `string` | How the intervals of a `ranges` coordinate count | Conditional | `"structural"`                  |
+
+The **indexing_scheme** `z7` stores each cell as an unsigned 64-bit integer: the base cell (0–11) in the top 4 bits, followed by 20 base 7 digits of 3 bits each, from the coarsest level down. The digits below `refinement_level` are padded with `7`. `refinement_level` MUST be an integer between 0 and 20, or `null` for variable-sized cells. At a fixed level, the numeric order of the ids is the hierarchical order: the descendants of any cell form one contiguous block. Additional indexing schemes are allowed.
+
+The orientation parameters use the names of the DGGRID parameters. Their defaults place vertex 0 at 11.2°E. DGGRID's default for ISEA grids is 11.25°E, which moves every cell by about 2.9 km at 58°N, so writers SHOULD always state the three values. `rotation_pattern` records how the aperture 7 sub-grids alternate between levels: clockwise at odd levels and counter-clockwise at even levels, which the Z7 neighbour arithmetic relies on. No other value is defined.
+
+IGEO7 cells are defined on the WGS84 ellipsoid: geodetic latitudes are converted to authalic latitudes before the ISEA projection. Writers SHOULD therefore always include the WGS84 `ellipsoid` object.
+
+A `ranges` coordinate holds `[first, last]` pairs of `z7` ids at `refinement_level`, with both ends **inclusive**. (HEALPix `ranges` are fixed to the `nested` scheme at level 29; IGEO7 ranges are given at the level of the data.) A `compacted` IGEO7 coordinate would hold `z7` ids of mixed levels, whose padding gives the level of each id; its parameters are left to the general discussion of compressed coordinates.
+
+A row of a `ranges` coordinate covers the ids from `first` to `last` on the _structural line_ of the level: `base_cell × 7^L` plus the `L` digits read as a base 7 number, which has `12 × 7^L` positions. Each pentagon lacks one child digit: an id whose first non-zero digit is `2` (base cells 0–5) or `5` (base cells 6–11) names no cell. A level therefore holds `10 × 7^L + 2` cells, and the remaining positions are deleted slots. **ranges_count** states how a row maps to positions along `spatial_dimension`:
+
+- `"structural"` (default): one position per structural slot from `first` to `last`.
+- `"existence"`: one position per existing cell from `first` to `last`.
+
+The two agree for rows that contain no deleted slot, which is the case when a writer ends a row wherever the next position is a missing cell or a deleted slot. Such writers SHOULD declare `"structural"`, the count that existing IGEO7 tools assume.
+
 ## Examples
 
 ### HEALPix
@@ -227,6 +255,44 @@ Full domain, spherical, missing coordinate:
       "refinement_level": 16,
       "indexing_scheme": "nested",
       "spatial_dimension": "cells"
+    }
+  }
+}
+```
+
+### IGEO7
+
+Level 10 subdomain (Estonia) with a `ranges` coordinate:
+
+```json
+{
+  "attributes": {
+    "zarr_conventions": [
+      {
+        "schema_url": "https://raw.githubusercontent.com/zarr-conventions/dggs/refs/tags/v1/schema.json",
+        "spec_url": "https://github.com/zarr-conventions/dggs/blob/v1/README.md",
+        "uuid": "7b255807-140c-42ca-97f6-7a1cfecdbc38",
+        "name": "dggs",
+        "description": "Discrete Global Grid Systems convention for zarr"
+      }
+    ],
+    "dggs": {
+      "name": "igeo7",
+      "refinement_level": 10,
+      "indexing_scheme": "z7",
+      "dggs_vert0_lon": 11.2,
+      "dggs_vert0_lat": 58.28252559,
+      "dggs_vert0_azimuth": 0.0,
+      "rotation_pattern": "alternating_cw_odd_ccw_even",
+      "spatial_dimension": "cell_ids",
+      "ellipsoid": {
+        "name": "WGS84",
+        "semi_major_axis": 6378137.0,
+        "inverse_flattening": 298.257223563
+      },
+      "coordinate": "cell_id_ranges",
+      "compression": "ranges",
+      "ranges_count": "structural"
     }
   }
 }
